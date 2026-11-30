@@ -1,0 +1,2 @@
+CompileFlags:
+  Add: [--target=arm-none-eabi, -mcpu=cortex-m0plus, -mthumb, -DSTM32U031xx, -IDrivers/CMSIS/Include, -IDrivers/CMSIS/Device_ST_U0/Include]
