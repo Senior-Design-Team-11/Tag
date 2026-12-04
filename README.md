@@ -1,5 +1,7 @@
 # Passive ranging tag firmware (STM32U031K8)
 
+This branch builds Manchester ID tags at 50.08 bit/s. The current demo uses the [previous scanner and tag images](https://github.com/Senior-Design-Team-11/STM32/tree/main/bench/images). See the [streaming firmware guide](https://github.com/Senior-Design-Team-11/STM32/blob/streaming-id/bench/STREAMING.md) for the paired experimental binaries, compatibility and verification. Add `--streaming` to bench.py commands when using the experimental firmware.
+
 Hardware: https://github.com/Senior-Design-Team-11/passive-ranging-tag-pcb
 
 ## Control the tag over the ST-LINK

@@ -13,27 +13,28 @@ volatile struct {
     uint32_t adc_raw, errors, frames, active_id, revision;
     uint32_t window_count, rises[32];
     uint32_t rx_frames, rx_matches, last_rx_id;
-} tag_diag = { .magic = 0x54444731, .mode = 0, .requested_id = TAG_ID, .revision = 3 };
+} tag_diag = { .magic = 0x54444731, .mode = 0, .requested_id = TAG_ID, .revision = 4 };
 
-enum { TICKS_PER_UNIT = 2048, PIN = 1u << 3 };
+enum { PIN = 1u << 3 };
 static volatile uint32_t high_tone, remaining, segment;
 static uint32_t tx_word;
 static void next_segment(void)
 {
-    if (segment == 66) {
-        segment = 0;
-        ++tag_diag.frames;
-    }
+    /* 8 alternating training chips, five high and three low for sync,
+     * followed by Manchester ID + CRC. One chip = 128 ticks (9.984 ms). */
+    if (segment==80) { segment=0; ++tag_diag.frames; }
     if (!segment) {
-        tag_diag.active_id = (uint16_t)tag_diag.requested_id;
-        tx_word = (tag_diag.active_id << 16) | id_crc((uint16_t)tag_diag.active_id);
+        tag_diag.active_id=(uint16_t)tag_diag.requested_id;
+        tx_word=(tag_diag.active_id<<16)|id_crc((uint16_t)tag_diag.active_id);
     }
-    /* Sync B x4, A x1. Then 32 bits, B x1 or x2 followed by A x1. */
-    high_tone = (segment & 1u) == 0;
-    unsigned units = 1;
-    if (!segment) units = 4;
-    else if (high_tone) units += (tx_word >> (31 - (segment - 2)/2)) & 1u;
-    remaining = units * TICKS_PER_UNIT;
+    if (segment<8) high_tone=(segment & 1u)==0;
+    else if (segment<16) high_tone=segment<13;
+    else {
+        unsigned chip=segment-16;
+        unsigned bit=(tx_word>>(31-chip/2))&1u;
+        high_tone=bit^(chip&1u);
+    }
+    remaining=128;
     ++segment;
 }
 /* PB4 = AF2 TIM3_CH1. Count rising edges on TI1FP1 with the timer's

@@ -29,8 +29,8 @@ case "${1:-pilot}" in
             diagnostic) tag_id=101 ;;
         esac
         source_file=Src/tag_diag.c
-        target="build/$1-$tag_id"
-        if [[ "$1" == diagnostic ]]; then target=build/tag-diag; fi ;;
+        target="build/streaming-$1-$tag_id"
+        if [[ "$1" == diagnostic ]]; then target=build/streaming-tag-diag; fi ;;
     *) echo "Usage: ./build.sh [pilot|diagnostic|Kathleen|Allan|Ava|Max]" >&2; exit 2 ;;
 esac
 

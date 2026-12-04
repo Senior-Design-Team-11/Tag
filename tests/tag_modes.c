@@ -19,7 +19,24 @@ static void frame(unsigned id,int corrupt,int hz){
     envelope(32,hz);envelope(8,0);
     for(int i=0;i<32;i++){envelope(word>>31?16:8,hz);envelope(8,0);word<<=1;}
 }
+static void check_uplink(void)
+{
+    uint32_t expected=((uint32_t)TAG_ID<<16)|id_crc(TAG_ID);
+    for (unsigned k=0;k<80;k++) {
+        next_segment();
+        assert(remaining==128);
+        if (k<8) assert(high_tone==!(k&1u));
+        else if (k<16) assert(high_tone==(k<13));
+        else {
+            assert(high_tone==((expected>>31)^(k&1u)));
+            if (k&1u) expected<<=1;
+        }
+    }
+    next_segment();
+    assert(tag_diag.frames==1 && segment==1 && tag_diag.active_id==TAG_ID);
+}
 int main(void){
+    check_uplink();
     assert(tag_diag.requested_id==TAG_ID && tag_diag.mode==0);
     button(1,25);button(0,40);assert(!tag_diag.mode);
     button(1,321);assert(tag_diag.mode==2);run(13000);assert(tag_diag.mode==2 && GPIOA->BSRR==(1u<<9));
