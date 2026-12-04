@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-# Build the four demo tags by default, or the explicitly selected target.
+# Build Ava by default, or the explicitly selected target.
 # Uses arm-none-eabi-gcc from PATH, or the one bundled with STM32Cube for VS Code.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 if [[ $# -eq 0 ]]; then
-    for name in Kathleen Allan Ava Max; do bash "./build.sh" "$name"; done
-    exit 0
+    set -- Ava
 fi
 
 CC="$(command -v arm-none-eabi-gcc || true)"

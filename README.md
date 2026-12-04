@@ -1,6 +1,6 @@
 # Passive ranging tag firmware (STM32U031K8)
 
-This branch builds Manchester ID tags at 50.08 bit/s. The current demo uses the [previous scanner and tag images](https://github.com/Senior-Design-Team-11/STM32/tree/main/firmware/02-earlier-demo). See the [streaming firmware guide](https://github.com/Senior-Design-Team-11/STM32/blob/main/bench/STREAMING.md) for the paired experimental binaries, compatibility and verification. Add `--streaming` to bench.py commands when using the experimental firmware.
+This branch builds the Manchester firmware for **Ava** (ID **420**, category **EE**). [Download Ava-420.bin](firmware/Ava-420.bin).
 
 Hardware: https://github.com/Senior-Design-Team-11/passive-ranging-tag-pcb
 
@@ -12,7 +12,7 @@ Use PowerShell in the **scanner** repository's `bench` folder. With the external
 
 ## Demo firmware
 
-Run `./build.sh` to build all four assigned images, or use `./build.sh Kathleen` for one. The paired scanner repository has [matching Manchester binaries](https://github.com/Senior-Design-Team-11/STM32/tree/main/firmware/03-dma-dev). The IDs are compiled into their respective images.
+Run `./build.sh` to rebuild this branch's image at `build/streaming-Ava-420.bin`. The paired scanner repository has [matching Manchester binaries](https://github.com/Senior-Design-Team-11/STM32/tree/main/firmware/03-dma-dev). The IDs are compiled into their respective images.
 
 | Image | ID | Category |
 |---|---:|---|
