@@ -3,7 +3,7 @@
 
 /* Assigned at build time for each physical demo tag. */
 #ifndef TAG_ID
-#define TAG_ID 101u
+#define TAG_ID 2026u
 #endif
 _Static_assert(TAG_ID <= UINT16_MAX, "Tag ID must fit on the wire");
 
