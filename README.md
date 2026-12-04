@@ -2,11 +2,26 @@
 
 Hardware: https://github.com/Senior-Design-Team-11/passive-ranging-tag-pcb
 
-## Bench diagnostic firmware
+## Control the tag over the ST-LINK
 
-Run `./build.sh diagnostic` to build the STM32U031 diagnostic image from `Src/tag_diag.c`. The default build still produces the pilot image. The diagnostic image boots into pilot mode, accepts a 16-bit transmit ID over SWD, logs VDD using VREFINT and counts comparator edges on PB4 using TIM3. The downlink monitor records edge counts in approximately 100 ms windows. The scanner decoded a blind tag transmission of ID 29162 during the externally powered bench trial.
+Use PowerShell in the **scanner** repository's `bench` folder. With the externally powered tag connected to J1, run `python bench.py tag monitor` to read its current state. To reproduce the 29162 demo, run `python bench.py tag id --id 29162 --seconds 30`, then tap **DEV → READ ID** on the scanner. Use `python bench.py tag pilot` for the pilot tone and `python bench.py tag quiet` to stop broadcasting. Reset clears the temporary ID override.
 
-The matching scanner branch contains the Windows build, verified flash images, restoration instructions, bench results and TIDR register. [Bench guide](https://github.com/Senior-Design-Team-11/STM32/tree/bench-diagnostics-dec02/bench) · [Progress and requirements](https://github.com/Senior-Design-Team-11/STM32/blob/bench-diagnostics-dec02/PROGRESS.md)
+[Full control instructions, image selection, and frame timing](https://github.com/Senior-Design-Team-11/STM32/blob/main/bench/TAG-CONTROLS.md)
+
+## Demo firmware
+
+Run `./build.sh` to build all four assigned images, or use `./build.sh Kathleen` for one. The paired scanner repository has [ready-to-flash binaries](https://github.com/Senior-Design-Team-11/STM32/tree/main/bench/images). The IDs are compiled into their respective images.
+
+| Image | ID | Category |
+|---|---:|---|
+| Kathleen-2026.bin | 2026 | CMPE |
+| Allan-6769.bin | 6769 | EE |
+| Ava-420.bin | 420 | EE |
+| Max-1111.bin | 1111 | EE |
+
+The tag powers up listening. Each press of SW1 advances from listen to ID broadcast, to pilot, and back to listen. A held button advances once. Solid LED means the tag repeatedly backscatters its 16-bit ID and CRC. A blinking LED means the tag is emitting the approximately 2.14 kHz pilot. In listen mode the LED is off and PB3 stays low. A correctly addressed 10 kHz AM frame makes the LED blink three times, after which the tag continues listening. See the [TA demo guide](https://github.com/Senior-Design-Team-11/STM32/tree/main/bench/ta-checkoff) for the over-the-air tests still needed.
+
+`./build.sh diagnostic` builds the generic SWD image with default ID 101. The [December 2 ID-broadcast firmware](https://github.com/Senior-Design-Team-11/STM32/blob/fe6f65ca03ab49416556e82e5f97c48409b6c6fb/bench/images/tag-diag.bin) booted into pilot mode and selected ID transmission via SWD. The [original pilot-only application](Src/main.c) remains available with `./build.sh pilot`.
 
 ## Pilot firmware: pilot-tone test (`Src/main.c`)
 
@@ -16,7 +31,7 @@ briefly once a second to show it's running. No downlink or ID yet.
 
 ## Build (Mac)
 
-    ./build.sh          # -> build/tag_pilot.hex (.elf, .bin)
+    ./build.sh pilot    # -> build/tag_pilot.hex (.elf, .bin)
 
 Uses the STM32Cube for VS Code toolchain. CMSIS device files are in
 `Drivers/CMSIS/Device_ST_U0` (from github.com/STMicroelectronics/cmsis-device-u0).

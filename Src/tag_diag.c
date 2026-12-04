@@ -1,12 +1,19 @@
 #include "stm32u0xx.h"
 #include "bench_link.h"
 
+/* Assigned at build time for each physical demo tag. */
+#ifndef TAG_ID
+#define TAG_ID 101u
+#endif
+_Static_assert(TAG_ID <= UINT16_MAX, "Tag ID must fit on the wire");
+
 /* First three words are the host command interface. Modes 0/1/2 = quiet/pilot/ID. */
 volatile struct {
     uint32_t magic, mode, requested_id, ticks, edges, pb4, vdd_mv, min_mv, max_mv;
     uint32_t adc_raw, errors, frames, active_id, revision;
     uint32_t window_count, rises[32];
-} tag_diag = { .magic = 0x54444731, .mode = 1, .requested_id = 101, .revision = 2 };
+    uint32_t rx_frames, rx_matches, last_rx_id;
+} tag_diag = { .magic = 0x54444731, .mode = 0, .requested_id = TAG_ID, .revision = 3 };
 
 enum { TICKS_PER_UNIT = 2048, PIN = 1u << 3 };
 static volatile uint32_t high_tone, remaining, segment;
@@ -46,12 +53,63 @@ static void downlink_counter_init(void)
     TIM3->SR = 0;
     TIM3->CR1 = TIM_CR1_CEN;
 }
+/* Approximately 1 ms bins at 4 MHz / 312 / 13. A 10 kHz envelope
+ * supplies ~10 rising edges per full bin. The wire format is a 32 ms
+ * sync mark, then 32 MSB-first marks (8/16 ms), each separated by 8 ms. */
+typedef struct { unsigned ticks, edges, mark, gap, bits; bool synced; uint32_t word; } Downlink;
+static Downlink rx;
+static unsigned ack_ticks;
+
+static void receive_edges(unsigned edges)
+{
+    rx.edges += edges;
+    if (++rx.ticks != 13) return;
+    bool tone = rx.edges >= 7 && rx.edges <= 13;
+    rx.ticks = rx.edges = 0;
+    if (tone) {
+        if (rx.synced && !rx.mark && (rx.gap < 5 || rx.gap > 11)) rx.synced=false;
+        rx.gap=0;
+        if (rx.mark < 40) ++rx.mark;
+        return;
+    }
+    if (rx.gap < 40) ++rx.gap;
+    unsigned mark=rx.mark;
+    rx.mark=0;
+    if (mark>=28 && mark<=35) { rx.synced=true; rx.bits=rx.word=0; return; }
+    if (!mark || !rx.synced) return;
+    bool one=mark>=13 && mark<=18;
+    if (!one && (mark<5 || mark>10)) { rx.synced=false; return; }
+    rx.word=(rx.word<<1) | one;
+    if (++rx.bits==32) {
+        rx.synced=false;
+        uint16_t id=(uint16_t)(rx.word>>16);
+        if (id_crc(id)==(uint16_t)rx.word) {
+            ++tag_diag.rx_frames;
+            tag_diag.last_rx_id=id;
+            if (id==TAG_ID) { ++tag_diag.rx_matches; ack_ticks=7680; }
+        }
+    }
+}
 void SysTick_Handler(void)
 {
     static unsigned phase, previous_mode = 99;
+    /* PB5 has an external pulldown. Require 25 ms stable on both edges. */
+    static unsigned held_ticks;
+    static bool stable_button;
+    bool pressed=(GPIOB->IDR & (1u << 5)) != 0;
+    if (pressed == stable_button) held_ticks=0;
+    else if (++held_ticks == 320) {
+        stable_button=pressed;
+        held_ticks=0;
+        if (pressed) tag_diag.mode = tag_diag.mode==0 ? 2 : tag_diag.mode==2 ? 1 : 0;
+    }
     unsigned mode = tag_diag.mode;
+    bool led = mode==2 || (mode==1 && tag_diag.ticks % 12800u < 3200u);
+    if (mode==0 && ack_ticks) led = ((--ack_ticks / 1280u) & 1u)!=0;
+    GPIOA->BSRR = led ? (1u<<9) : (1u<<(9+16));
     if (mode != previous_mode) {
         segment = remaining = high_tone = phase = 0;
+        rx=(Downlink){0}; ack_ticks=0;
         previous_mode = mode;
     }
     static uint16_t previous_count;
@@ -60,6 +118,7 @@ void SysTick_Handler(void)
     /* Unsigned subtraction covers a timer wrap between SysTicks. */
     uint16_t delta = (uint16_t)(count - previous_count);
     previous_count = count;
+    if (mode==0) receive_edges(delta);
     tag_diag.edges += delta;
     rises += delta;
     tag_diag.pb4 = (GPIOB->IDR >> 4) & 1u;
@@ -114,8 +173,12 @@ static void read_vdd(void)
 }
 int main(void)
 {
-    RCC->IOPENR |= RCC_IOPENR_GPIOBEN;
+    RCC->IOPENR |= RCC_IOPENR_GPIOBEN | RCC_IOPENR_GPIOAEN;
     (void)RCC->IOPENR;
+    GPIOA->BRR = 1u<<9;
+    GPIOA->MODER = (GPIOA->MODER & ~(3u<<18)) | (1u<<18);
+    GPIOB->MODER &= ~(3u<<10);
+    GPIOB->PUPDR &= ~(3u<<10);
     GPIOB->BRR = PIN;
     GPIOB->MODER = (GPIOB->MODER & ~((3u<<6)|(3u<<8))) | (1u<<6);
     GPIOB->PUPDR &= ~((3u<<6)|(3u<<8));
