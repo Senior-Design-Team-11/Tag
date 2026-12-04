@@ -2,7 +2,13 @@
 
 Hardware: https://github.com/Senior-Design-Team-11/passive-ranging-tag-pcb
 
-## Current firmware: pilot-tone test (`Src/main.c`)
+## Bench diagnostic firmware
+
+Run `./build.sh diagnostic` to build the STM32U031 diagnostic image from `Src/tag_diag.c`. The default build still produces the pilot image. The diagnostic image boots into pilot mode, accepts a 16-bit transmit ID over SWD, logs VDD using VREFINT and counts comparator edges on PB4 using TIM3. The downlink monitor records edge counts in approximately 100 ms windows. The scanner decoded a blind tag transmission of ID 29162 during the externally powered bench trial.
+
+The matching scanner branch contains the Windows build, verified flash images, restoration instructions, bench results and TIDR register. [Bench guide](https://github.com/Senior-Design-Team-11/STM32/tree/bench-diagnostics-dec02/bench) · [Progress and requirements](https://github.com/Senior-Design-Team-11/STM32/blob/bench-diagnostics-dec02/PROGRESS.md)
+
+## Pilot firmware: pilot-tone test (`Src/main.c`)
 
 Toggles the ADG902 RF switch (SW_CTRL, PB3) at **2133 Hz, 1/3 duty**, forever, so the
 scanner sees the tag's backscatter as a 2.13 kHz tone. The red LED (PA9) blinks
